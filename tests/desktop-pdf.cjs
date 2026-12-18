@@ -1,0 +1,123 @@
+'use strict';
+const {launch,tmp}=require('./launch.cjs');
+const path=require('node:path'),assert=require('node:assert/strict');
+const fs=require('node:fs'),{createHash}=require('node:crypto');
+const pdf=process.env.PL_TEST_PDF||path.join(tmp,'test-research.pdf');
+const localId='pdf-'+createHash('sha256').update(fs.readFileSync(pdf)).digest('hex');
+const editedTitle='Autonomous Ground Robot Exploration · 本机校对';
+async function exercise(){
+  const {app,p,snap,size,errors,profile}=await launch({width:1440,height:960,offline:true});
+  let ok=false;
+  try{
+    await p.waitForFunction(()=>!document.querySelector('[aria-label="获取最新一期"]')?.disabled,{},{timeout:35000});
+    // The metadata editor test compares a literal mixed-language title.
+    await p.evaluate(()=>window.paperlight.prefs({reading:'en'}));
+    console.log('feed',await p.locator('.list-foot').innerText(),await p.locator('.item').count());
+    await snap('discover');
+    await p.locator('.sync-button').click();await snap('sync');await p.keyboard.press('Escape');
+    await app.evaluate(({dialog},pdf)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[pdf]});},pdf);
+    await p.getByRole('button',{name:'导入 PDF',exact:true}).first().click();
+    await p.waitForSelector('.pdf-page canvas, .pdf-area .empty strong, .toast',{timeout:18000});
+    await p.waitForSelector('.textLayer span',{timeout:24000});
+    await p.waitForSelector('.pdf-tools .ready',{timeout:24000});
+    console.log('index',await p.locator('.pdf-tools').innerText(),await p.locator('.textLayer span').count(),await p.locator('.item-title').first().innerText());
+    await snap('pdf');
+    await p.getByLabel('更多阅读选项').click();
+    await p.getByRole('button',{name:'编辑文献信息'}).click();
+    await p.locator('.edit-paper textarea').nth(0).fill(editedTitle);
+    await p.locator('.edit-paper textarea').nth(1).fill('Author A\nAuthor B');
+    await p.locator('.id-fields input').first().fill('20xx');
+    await p.getByRole('button',{name:'保存信息'}).click();
+    await p.getByText('年份应为四位数字。',{exact:true}).waitFor();
+    await p.locator('.id-fields input').first().fill('2026');
+    await p.locator('.id-fields input').last().fill('https://doi.org/10.0000/local-test');
+    await p.getByRole('button',{name:'保存信息'}).click();
+    await p.locator('.edit-paper').waitFor({state:'detached'});
+    await p.getByText(editedTitle,{exact:true}).first().waitFor();
+    const edited=(await p.evaluate(()=>window.paperlight.init())).lib.paper[localId];
+    assert.equal(edited.year,'2026');assert.equal(edited.doi,'10.0000/local-test');
+    assert.deepEqual(edited.authors,['Author A','Author B']);
+    assert.equal(edited.title,editedTitle);
+    assert.equal(createHash('sha256').update(fs.readFileSync(path.join(profile,'Library','PDF',localId+'.pdf'))).digest('hex'),localId.slice(4));
+    console.log('PASS edit metadata, invalid year rejected, original bytes intact');
+    await p.locator('[aria-label="当前页"]').fill('9');await p.locator('[aria-label="当前页"]').press('Enter');
+    await p.waitForTimeout(950);
+    assert.equal(await p.locator('[aria-label="当前页"]').inputValue(),'9');
+    await p.getByRole('button',{name:'放大',exact:true}).click();
+    await p.waitForTimeout(650);assert.equal(await p.locator('[aria-label="当前页"]').inputValue(),'9');
+    await p.getByRole('button',{name:'适合宽度',exact:true}).first().click();
+    await p.keyboard.press('Control+f');await p.getByPlaceholder('查找 PDF 文字').fill('the');
+    await p.waitForTimeout(600);const found=await p.locator('.findbar span').innerText();console.log('matches',found);
+    assert(Number.parseInt(found)>1);await p.getByRole('button',{name:'关闭查找'}).click();
+    await p.waitForTimeout(500);
+    const selection=await p.evaluate(()=>{
+      const t=Array.from(document.querySelectorAll('.pdf-page .textLayer span')).find(s=>s.innerText.length>16&&s.getBoundingClientRect().y>200&&s.getBoundingClientRect().y<880);
+      if(!t)return;
+      const r=document.createRange();r.selectNodeContents(t);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);
+      t.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));return {text:sel.toString().trim(),num:Number(t.closest('.pdf-page').dataset.page)};
+    });
+    assert(selection?.text);
+    await p.locator('.select-tools button').filter({hasText:'摘录'}).click();
+    assert(await p.locator('.library-pane').isHidden());
+    const draft='核对作者在本段采用的条件。';
+    await p.locator('.note-compose textarea').fill(draft);
+    await p.locator('.side-top nav button').first().click();
+    assert.equal(await p.locator('.composer .quote-chip').count(),0);
+    await p.getByLabel('收起侧栏').click();
+    assert(await p.locator('.library-pane').isVisible());
+    await p.getByLabel('展开论文助手').click();
+    await p.locator('.side-top nav button').last().click();
+    assert.equal(await p.locator('.note-compose textarea').inputValue(),draft);
+    assert((await p.locator('.note-compose .quote-chip').innerText()).includes(selection.text.slice(0,10)));
+    await p.getByRole('button',{name:'保存笔记'}).click();await p.waitForSelector('.note');
+    assert((await p.locator('.note blockquote').innerText()).includes(selection.text.slice(0,10)));
+    await snap('note');
+    await p.getByLabel('编辑笔记').click();
+    await p.locator('.note-compose textarea').fill(draft+'已更新。');
+    await p.getByLabel('收起侧栏').click();
+    await p.getByLabel('展开论文助手').click();
+    await p.locator('.side-top nav button').last().click();
+    await p.getByRole('button',{name:'更新笔记'}).click();
+    await p.locator('.note .markdown').filter({hasText:'已更新。'}).waitFor();
+    assert.equal(await p.locator('.note').count(),1);
+    console.log('PASS selected PDF excerpt, separate note draft and edit target survive panel switches');
+    const state=await p.evaluate(()=>window.paperlight.init());
+    assert(state.lib.extract[localId]);assert(state.lib.pdf[localId]);assert.equal(Object.values(state.lib.note)[0].page,selection.num);
+    await p.locator('.note blockquote button').click();
+    await p.locator('[aria-label="当前页"]').fill('7');await p.locator('[aria-label="当前页"]').press('Enter');await p.waitForTimeout(1100);
+    assert.equal((await p.evaluate(()=>window.paperlight.init())).lib.position[localId]?.page,7);
+    await p.locator('.read-tabs button').first().click();await p.locator('.read-tabs button').last().click();
+    await p.waitForTimeout(300);assert.equal(await p.locator('[aria-label="当前页"]').inputValue(),'7');
+    await size(1040,790);await snap('compact');
+    await size(850,630);await snap('narrow');
+    await p.getByLabel('收起侧栏').click();
+    assert(await p.locator('.library-pane').isHidden());
+    await p.getByLabel('当前页',{exact:true}).waitFor();
+    assert.equal(await p.getByLabel('当前页',{exact:true}).inputValue(),'7');
+    await app.evaluate(({dialog},pdf)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[pdf]});},pdf);
+    const lastVisit=(await p.evaluate(()=>window.paperlight.init())).lib.visit[localId].time;
+    await p.keyboard.press('Control+o');
+    await p.waitForFunction(async([id,prior])=>(await window.paperlight.init()).lib.visit[id].time>prior,[localId,lastVisit],{timeout:12000});
+    await p.waitForTimeout(750);
+    const repeated=(await p.evaluate(()=>window.paperlight.init())).lib.paper;
+    assert.equal(Object.keys(repeated).filter(x=>x.startsWith('pdf-')).length,1);
+    assert.deepEqual(repeated[localId],edited);
+    assert.deepEqual(errors,[]);ok=true;console.log('PASS local import, PDF canvas and text layer, PDF search, annotations, resize, tabs, duplicate import',localId.slice(0,12));
+  }catch(e){console.error('PDF/UI',e.message,(await p.locator('body').innerText()).slice(-700));await snap('pdf-failure');throw e;}
+  finally{await app.close();}
+  if(ok){
+    const s=await launch({profile,offline:true});
+    try{
+      await s.p.getByRole('button',{name:'文献库',exact:true}).click();
+      await s.p.waitForSelector('.pdf-page canvas');
+      await s.p.waitForTimeout(550);
+      assert.equal(await s.p.getByLabel('当前页').inputValue(),'7');
+      const x=await s.p.evaluate(()=>window.paperlight.init());
+      assert.equal(Object.keys(x.lib.note).length,1);assert(x.lib.pdf[localId]);
+      assert.equal(x.lib.paper[localId].title,editedTitle);
+      assert.deepEqual(s.errors,[]);
+      console.log('PASS reopen SQLite, preserved page 7, edited metadata, note and PDF');
+    }finally{await s.app.close();fs.rmSync(profile,{recursive:true,force:true});}
+  }
+}
+exercise().catch(e=>{console.error(e);process.exitCode=1;});

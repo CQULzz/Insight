@@ -1,0 +1,165 @@
+/* The reading column keeps its measure when the catalogue and assistant swap. */
+.reader .article-scroll{
+  container:paper / inline-size;
+  scrollbar-gutter:stable both-edges;
+  overflow-x:hidden;
+}
+.article-scroll .paper-content{
+  --article-inset:clamp(23px,4.5cqi,48px);
+  --article-muted:#68748a;
+  --article-ink:#363e50;
+  --article-accent:#5a4ed5;
+  --article-soft:#f3f3ff;
+  max-width:calc(842px + 2 * var(--article-inset));
+  padding:38px var(--article-inset) 48px;
+  font-variant-numeric:lining-nums;
+}
+:root[data-theme=dark] .article-scroll .paper-content{
+  --article-muted:var(--secondary);
+  --article-ink:var(--text);
+  --article-accent:var(--accent-text);
+  --article-soft:var(--tint);
+}
+.article-scroll .paper-content>h1{
+  margin:0;
+  font:700 clamp(26px,2.01vw,32px)/1.45 var(--ui);
+  letter-spacing:-.58px;
+  text-wrap:balance;
+}
+.article-scroll .paper-content .pair-heading .zh-line{
+  color:var(--title);font:inherit;letter-spacing:inherit;text-wrap:inherit;
+}
+.article-scroll .pair-heading:not(.has-zh) .source-line:lang(en){
+  font-family:var(--serif);line-height:1.32;font-weight:620;letter-spacing:-.02em;
+}
+.article-scroll .venue-row{
+  display:flex;align-items:flex-start;gap:10px;margin-top:13px;
+  color:var(--article-muted);font-size:13.5px;line-height:23px;
+}
+.venue-row .venue-kind{
+  flex:none;color:var(--secondary);background:var(--shade);border-radius:5px;
+  padding:0 8px;font-size:12.5px;font-weight:550;
+}
+.venue-row.confirmed .venue-kind{background:var(--soft);color:var(--article-accent)}
+.venue-info{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px;min-width:0}
+.venue-info .doi-link{
+  display:inline;white-space:normal;min-width:0;text-align:left;color:var(--article-accent);
+  overflow-wrap:anywhere;border-radius:3px;
+}
+.venue-info .doi-link svg{vertical-align:-2px;margin-left:3px}
+@container paper (width < 640px){
+  .venue-info .doi-link svg{display:none}
+  .venue-info .doi-link .venue{text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 32%,transparent);text-underline-offset:3px}
+}
+.venue-info .venue{font-size:15.5px;line-height:23px;font-weight:600;user-select:text}
+.venue-info>.venue{color:var(--article-ink);overflow-wrap:anywhere}
+.venue-info .doi-link:is(:hover,:focus-visible) .venue{text-decoration:underline;text-underline-offset:3px}
+.venue-info .lookup-retry{width:23px;height:23px;margin-left:-5px}
+.venue-info .lookup-retry:hover{color:var(--article-accent);background:var(--soft)}
+.article-scroll .paper-content .publication{
+  color:var(--article-muted);
+  font-size:13.5px;line-height:22px;gap:5px 14px;margin-top:8px;
+}
+.article-scroll .paper-content .publication .attach-publication,
+.article-scroll .publication .attach-publication .text-link{margin:0}
+.article-scroll .publication .divider{
+  height:3px;width:3px;flex:none;opacity:.6;background:currentColor;
+}
+.article-scroll .publication .topic,
+.article-scroll .publication button:not(.mt-status,.mt-retry){
+  font:inherit;color:inherit;gap:4px;min-height:0;
+}
+.article-scroll .publication .topic i{display:none}
+.article-scroll .publication button:not(.mt-status,.mt-retry):is(:hover,:focus-visible,[aria-expanded=true]){
+  color:var(--article-accent);
+}
+.article-scroll .publication .mt-status{margin-left:auto;gap:6px}
+.article-scroll .publication button.mt-status{font:500 12px/20px var(--ui);color:var(--red)}
+.article-scroll .paper-content .authors{margin-top:9px}
+.article-scroll .paper-content .subject-list{margin:10px 0 0}
+.article-scroll .paper-content .subject-list:empty{display:none}
+.article-scroll .paper-content .abstract{margin-top:26px}
+.article-scroll .abstract-pairs p{color:var(--article-ink);line-height:1.88}
+.article-scroll .paper-content .lead-card{
+  background:var(--article-soft);margin:21px 0 0;
+  border:0;border-radius:12px;padding:17px 22px 18px;
+}
+.article-scroll .lead-label{
+  gap:8px;margin:0;font-size:14.5px;line-height:1.5;color:var(--article-accent);
+}
+.article-scroll .lead-label strong{font-weight:650}
+.article-scroll .lead-label svg{stroke-width:1.4}
+.article-scroll .lead-card p{
+  font-size:calc(var(--reading-size) + .5px);font-weight:500;
+  line-height:1.78;max-width:none;color:var(--title);margin-top:7px;
+  letter-spacing:.04px;text-wrap:pretty;
+}
+.article-scroll .analysis{margin-top:29px}
+.article-scroll .analysis-list{gap:27px}
+.article-scroll .analysis-list .part{display:block}
+.article-scroll .analysis-list .part::after{display:none}
+.article-scroll .analysis-list .part>h3{
+  color:var(--title);font-size:20px;font-weight:650;line-height:1.5;gap:13px;
+}
+.article-scroll .part-index{
+  color:var(--accent-bright);font-size:15px;font-weight:600;letter-spacing:.4px;
+  font-variant-numeric:tabular-nums;padding-top:1px;
+}
+:root[data-theme=dark] .article-scroll .part-index{color:var(--accent)}
+.article-scroll .part .markdown,.article-scroll .part .markdown p{
+  color:var(--article-ink);font-size:var(--reading-size);line-height:1.88;letter-spacing:.12px;
+}
+.article-scroll .part .markdown{margin-top:8px}
+.article-scroll .part .markdown p{text-align:justify;text-wrap:pretty}
+.article-scroll .part .markdown p:first-child{margin-top:0}
+.article-scroll .part .markdown .result-figure{color:var(--article-accent);font-weight:650;white-space:nowrap}
+.article-scroll .analysis-heading{
+  border-top:1px solid var(--line);padding-top:13px;margin:26px 0 0;gap:9px;
+  color:var(--article-muted);font-size:13px;flex-wrap:wrap;
+}
+.article-scroll .analysis-heading small{font-size:13px;color:var(--article-muted)}
+.article-scroll .summary-action{gap:8px 16px;margin:0;color:var(--article-muted)}
+.article-scroll .summary-action .text-link{font-size:13px;color:var(--article-accent)}
+.article-scroll .analysis-heading .pop .btn.square{min-height:26px;height:26px;width:26px}
+.article-scroll .paper-content .citation{background:transparent;border-top:1px solid var(--line);border-radius:0;padding:15px 0 0;margin-top:30px}
+.article-scroll .paper-content .citation h4{color:var(--secondary);font-weight:500}
+.article-scroll .paper-content .citation .btn:last-child{margin-right:-6px}
+.article-scroll .source-links{flex-wrap:wrap;gap:9px 18px}
+.article-scroll .article-foot{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;justify-content:space-between;margin-top:22px}
+.article-scroll .article-foot .disclaimer{margin:0;color:var(--article-muted)}
+@container paper (width < 840px){
+  .article-scroll .paper-content{padding-top:30px}
+  .article-scroll .paper-content>h1{font-size:clamp(23px,3.8cqi,28px)}
+  .article-scroll .paper-content .publication{gap:5px 10px;font-size:13px}
+  .article-scroll .paper-content .lead-card{padding-block:18px}
+  .article-scroll .analysis-list{gap:23px}
+}
+@container paper (width < 640px){
+  .article-scroll .paper-content{--article-inset:21px;padding-top:25px}
+  .article-scroll .paper-content .lead-card{padding:17px 19px;margin-top:20px}
+  .article-scroll .lead-card p{font-size:var(--reading-size);text-wrap:pretty}
+  .article-scroll .analysis{margin-top:23px}
+  .article-scroll .analysis-list .part>h3{font-size:18px;gap:10px}
+  .article-scroll .venue-row{gap:8px;margin-top:11px;font-size:12.5px;line-height:21px}
+  .venue-info .venue{font-size:14px;line-height:21px}
+  .venue-row .venue-kind{font-size:12px;padding:0 6px}
+  .article-scroll .paper-content .publication{gap:4px 8px;margin-top:7px;font-size:12px}
+  .article-scroll .analysis-heading small{width:100%;font-size:12px}
+  .article-scroll .summary-action{flex:1;flex-wrap:wrap;justify-content:space-between;gap:5px 8px}
+  .article-scroll .analysis-heading .spacer{display:none}
+  .article-scroll .publication .mt-status{margin-left:0}
+  .article-scroll .part .markdown p{text-align:start}
+  .article-scroll .no-analysis{padding:18px}
+}
+@container paper (width < 440px){
+  .article-scroll .paper-content{--article-inset:16px}
+  .article-scroll .paper-content .publication>.topic,.article-scroll .paper-content .publication>.topic+.divider{display:none}
+  .article-scroll .paper-content .publication>.divider:last-of-type{display:block}
+  .article-scroll .paper-content .publication>span:last-child{display:inline-flex}
+  .article-scroll .analysis-heading .summary-action{font-size:11.5px}
+  .article-scroll .paper-content .citation .btn{padding-inline:5px}
+}
+
+@container paper (width >= 840px){
+  .article-scroll .paper-content>h1.long-title{font-size:28px}
+}

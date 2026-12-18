@@ -1,0 +1,22 @@
+import fs from 'node:fs';
+import {createHash} from 'node:crypto';
+import {getRawHeader} from '@electron/asar';
+import {Data,Resource,NtExecutable,NtExecutableResource} from 'resedit';
+const [target,ico,asar,version]=process.argv.slice(2);
+const exe=NtExecutable.from(fs.readFileSync(target),{ignoreCert:true});
+const res=NtExecutableResource.from(exe);
+const group=Resource.IconGroupEntry.fromEntries(res.entries)[0];
+Resource.IconGroupEntry.replaceIconsForResource(res.entries,group.id,group.lang,Data.IconFile.from(fs.readFileSync(ico)).icons.map(v=>v.data));
+const info=Resource.VersionInfo.fromEntries(res.entries)[0];
+const [major,minor,patch]=version.split('.').map(Number);
+const locale=info.getAllLanguagesForStringValues()[0];
+info.setFileVersion(major,minor,patch,0,locale.lang);
+info.setProductVersion(major,minor,patch,0,locale.lang);
+info.setStringValues(locale,{FileDescription:'见微 · Insight',InternalName:'Insight',CompanyName:'Insight',
+  ProductName:'Insight',OriginalFilename:'Insight.exe',LegalCopyright:'Insight. Electron © OpenJS Foundation and contributors.'});
+info.outputToResourceEntries(res.entries);
+const value=createHash('sha256').update(getRawHeader(asar).headerString).digest('hex');
+const data=Buffer.from(JSON.stringify([{file:'resources\\app.asar',alg:'sha256',value}]));
+res.replaceResourceEntry({type:'INTEGRITY',id:'ELECTRONASAR',bin:data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),...locale});
+res.outputResource(exe);
+fs.writeFileSync(target,Buffer.from(exe.generate()));

@@ -1,0 +1,37 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const {fixture,sample}=require('./cloud-environment.cjs');
+const {normalize,localDay,sha}=require('../main/data.cjs');
+const {save,restore}=require('../main/backup.cjs');
+const {makeVault,seal}=require('../main/sync.cjs');
+test('Offline migration with optional encrypted PDF, untouched arXiv cache, wrong passphrase and corrupt/truncated archive',async t=>{
+  const f=fixture();t.after(()=>f.done());
+  const a=f.open(),b=f.open(),c=f.open();
+  const bytes=Buffer.concat([Buffer.from('%PDF-1.4\nThis is an original-only marker.'),crypto.randomBytes(1024*1024),Buffer.from('%%EOF')]);
+  const id='pdf-'+sha(bytes),p=normalize({id,title:'Local migration title',authors:[],pages:1,categories:[]},localDay());
+  a.putFile(id,bytes);a.visit(p);a.saveNote(p,{text:'confidential-note-763543'});
+  a.visit(normalize(sample(),'2026-12-16'));a.putFile(sample().id,bytes);
+  a.local('secret:api','this-should-be-excluded');
+  const file=path.join(f.tmp,'library.plbackup'),pass='test-only-passphrase';
+  const lean=await save(a,file,pass);
+  assert.equal(lean.files,0);assert.equal((await restore(b,file,pass)).files,0);assert.equal(b.hasFile(id),false);assert.equal(b.getLocal('secret:api'),null);
+  const full=await save(a,file,pass,true);assert.equal(full.files,1);
+  const encrypted=fs.readFileSync(file);assert(!encrypted.includes('original-only marker')&&!encrypted.includes('confidential-note')&&!encrypted.includes('should-be-excluded'));
+  await assert.rejects(restore(c,file,'wrong password'));
+  const part=path.join(f.tmp,'part.plbackup');fs.writeFileSync(part,encrypted.subarray(0,-5));
+  await assert.rejects(restore(c,part,pass));assert(!c.hasFile(id));assert.equal(Object.keys(c.map('paper')).length,0);
+  const corrupt=Buffer.from(encrypted);corrupt[1000]^=8;fs.writeFileSync(part,corrupt);await assert.rejects(restore(c,part,pass));
+  assert(!c.hasFile(id));assert.equal(c.get('paper',id),null);
+  assert.equal((await restore(c,file,pass)).files,1);assert(c.file(id).equals(bytes));assert(!c.hasFile(sample().id));
+  assert.deepEqual(await restore(c,file,pass),{records:0,files:0});assert.equal(c.getLocal('secret:api'),null);
+  assert.deepEqual(await restore(b,file,pass),{records:0,files:1});
+});
+test('Original metadata-only encrypted backups are still readable',async t=>{
+  const f=fixture();t.after(()=>f.done());const a=f.open(),b=f.open();
+  const p=normalize(sample(),'2026-12-16');a.visit(p);
+  const pass='passphrase-01',file=path.join(f.tmp,'old.plbackup');
+  const {key,anchor}=await makeVault(pass);
+  const len=Buffer.alloc(4);len.writeUInt32BE(anchor.length);
+  fs.writeFileSync(file,Buffer.concat([Buffer.from('PLBK1'),len,anchor,seal(key,require('node:zlib').gzipSync(JSON.stringify(a.entries())),'backup')]));
+  await restore(b,file,pass);assert.equal(b.get('paper',p.id).title,p.title);
+});

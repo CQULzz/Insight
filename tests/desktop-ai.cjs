@@ -1,0 +1,130 @@
+'use strict';
+const {launch}=require('./launch.cjs');
+const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');
+const {localDay}=require('../main/data.cjs');
+const key='test-local-no-key-237399823';
+const question='作者如何验证这一结果？请把证据和推断分开。';
+const reply='**测试回答**\n\n选取原文后可以逐句核对。这里用模拟响应验证公式 $E = mc^2$ 和 Markdown 排版。';
+const daily='### 今天的阅读\n\n已记录测试提问和原始回答。\n\n### 还需核对\n\n- 返回论文查看具体实验条件。';
+async function run(){
+  let s=await launch({width:1440,height:960,offline:true});
+  const {app,p,errors,snap,profile}=s;
+  const day=localDay();
+  const paths={log:path.join(profile,'Library','Journal',day+'.md'),backup:path.join(profile,'test.plbackup'),export:path.join(profile,'log.md')};
+  try {
+    await p.evaluate(()=>window.paperlight.prefs({translation:'local'}));
+    await app.evaluate(({net,dialog},{key,reply,daily,paths})=>{
+      let checks=0;
+      globalThis.plTest=[];
+      net.fetch=async (url,opt={})=>{
+        if(!url.startsWith('https://api.openai.com/'))throw Error('Offline desktop test');
+        if(opt.headers.Authorization!=='Bearer '+key)throw Error('no key');
+        if(url.endsWith('/models'))return Response.json({data:['gpt-5-mini','gpt-5.2','gpt-4.1-mini','gpt-image-1','text-embedding-3-small',...(checks++?['gpt-6.3-astra']:[])].map(id=>({id}))});
+        const body=JSON.parse(opt.body);globalThis.plTest.push({stream:body.stream,model:body.model,effort:body.reasoning?.effort,store:body.store,structure:!!body.text?.format,includesQuestion:JSON.stringify(body.input).includes('证据和推断')});
+        if(body.text?.format)return Response.json({output_text:JSON.stringify({tldr:'模拟生成的一句话速览。',motivation:'测试动机。',method:'测试方法。',result:'测试结果。',conclusion:'测试结论与边界。'})});
+        if(!body.stream)return Response.json({output:[{type:'message',content:[{type:'output_text',text:daily}]}]});
+        const events=reply.match(/[\s\S]{1,9}/g).map(delta=>({type:'response.output_text.delta',delta}));
+        events.push({type:'response.completed',response:{output_text:reply}});
+        const enc=new TextEncoder();
+        return new Response(new ReadableStream({async start(c){for(const ev of events){c.enqueue(enc.encode('event: '+ev.type+'\r\ndata: '+JSON.stringify(ev)+'\r\n\r\n'));await new Promise(resolve=>setTimeout(resolve,85));}c.close();}}),{headers:{'content-type':'text/event-stream'}});
+      };
+      dialog.showOpenDialog=async()=>({canceled:false,filePaths:[paths.backup]});
+      dialog.showSaveDialog=async(_w,v)=>({canceled:false,filePath:v.title.includes('阅读日志')?paths.export:paths.backup});
+    },{key,reply,daily,paths});
+    await p.evaluate(()=>window.paperlight.star({paper:{id:'2612.00001',title:'Ground Vehicle Exploration in Unknown Environments',
+      authors:['Synthetic Author'],categories:['cs.RO'],topic:'ground',summary:'We propose a planner for ground vehicle exploration. We evaluate the method in simulation.',excerpt:true},value:true}));
+    await p.getByRole('button',{name:'文献库',exact:true}).click();
+    const first=await p.locator('.item').first().getAttribute('data-paper');
+    await p.locator('.item').first().click();
+    await p.locator('.gear').click();await snap('models');
+    const primary=p.getByPlaceholder('输入模型编号'),effort=p.getByLabel('推理强度',{exact:true});
+    assert.equal(await primary.inputValue(),'gpt-6.3-astra');assert.equal(await effort.inputValue(),'max');
+    await assert.rejects(p.evaluate(()=>window.paperlight.configure({effort:'ultra'})),/推理(强度|档位)/);
+    await p.getByLabel('OpenAI API Key',{exact:true}).fill(key);
+    await p.getByRole('button',{name:'验证并读取模型'}).click();await p.waitForSelector('.good-text');
+    const names=await p.getByLabel('从账号选择模型').locator('option').allTextContents();assert.equal(names.length,4);
+    await p.getByText(/账号列表中未找到 gpt-6.3-astra/).waitFor();assert.equal(await primary.inputValue(),'gpt-6.3-astra');
+    assert.equal(await p.evaluate(async()=>(await window.paperlight.init()).settings.model),'gpt-6.3-astra');
+    await p.getByRole('button',{name:'验证并读取模型'}).click();
+    await p.waitForFunction(()=>document.querySelector('[aria-label="从账号选择模型"]')?.value==='gpt-6.3-astra');
+    await p.getByLabel('从账号选择模型').selectOption('gpt-5.2');
+    assert(!await effort.isVisible());await p.getByRole('button',{name:'恢复默认模型'}).click();
+    assert.equal(await effort.inputValue(),'max');await effort.selectOption('xhigh');
+    await p.getByPlaceholder('跟随问答模型').fill('gpt-4.1-mini');
+    await p.locator('.setting-select select').last().selectOption('1');
+    await p.getByRole('button',{name:'保存设置'}).click();
+    await p.waitForTimeout(270);
+    await p.getByRole('button',{name:'阅读偏好',exact:true}).click();
+    const language=p.locator('.setting-main').getByLabel('论文显示语言',{exact:true});
+    assert.equal(await language.inputValue(),'zh');
+    for(const mode of ['dual','en','zh']){
+      await language.selectOption(mode);
+      await p.waitForFunction(async expected=>(await window.paperlight.init()).prefs.reading===expected,mode);
+    }
+    await p.keyboard.press('Escape');
+    const before=await p.evaluate(()=>window.paperlight.init());assert.equal(before.settings.model,'gpt-6.3-astra');assert.equal(before.settings.effort,'xhigh');assert.equal(before.security.hasKey,true);assert(!JSON.stringify(before).includes(key));
+    assert(await p.locator('.side-panel').isHidden());
+    await p.getByRole('button',{name:'展开论文助手'}).click();
+    assert(await p.locator('.library-pane').isHidden());
+    await p.getByLabel('选择提问依据').click();
+    await p.getByRole('button',{name:'仅摘要与解读'}).click();
+    await p.getByLabel('选择 GPT 模型').click();
+    await p.locator('.model-list .chosen').filter({hasText:'gpt-6.3-astra'}).waitFor();
+    await p.keyboard.press('Escape');
+    await p.getByLabel('向论文提问').fill(question);await p.getByLabel('向论文提问').press('Enter');
+    await p.waitForSelector('.turn');await p.waitForSelector('.turn-tools');
+    await p.waitForSelector('.answer .katex');
+    assert.equal(await p.locator('.question p').first().innerText(),question);
+    const state=await p.evaluate(()=>window.paperlight.init());
+    assert.equal(Object.values(state.lib.qa)[0].answer,reply);
+    assert(state.ai.scheduled.includes(day));
+    assert(fs.readFileSync(paths.log,'utf8').includes(question));assert(fs.readFileSync(paths.log,'utf8').includes(reply));
+    await snap('conversation');
+    await p.getByLabel('向论文提问').fill('未发送的追问');
+    await p.getByLabel('将回答添加到笔记草稿').click();
+    const noteDraft=p.getByLabel('本篇笔记草稿');
+    assert.equal(await noteDraft.inputValue(),reply);
+    await noteDraft.fill(reply+'\n草稿内容');
+    await p.getByLabel('收起侧栏').click();
+    assert(await p.locator('.library-pane').isVisible());
+    await p.getByLabel('展开论文助手').click();
+    await p.locator('.side-top nav button').last().click();
+    assert.equal(await noteDraft.inputValue(),reply+'\n草稿内容');
+    await p.locator('.side-top nav button').first().click();
+    assert.equal(await p.getByLabel('向论文提问').inputValue(),'未发送的追问');
+    await p.getByLabel('选择提问依据').click();
+    assert.equal(await p.locator('.scope-choice .chosen').innerText(),'仅摘要与解读');
+    await p.keyboard.press('Escape');
+    assert.equal(Object.keys((await p.evaluate(()=>window.paperlight.init())).lib.note).length,0);
+    console.log('PASS assistant controls, independent unsent question and unsaved note across panel close and reopen');
+    console.log('PASS API configuration, model filtering and selection, SSE, local archive written, timer armed');
+    await p.getByLabel('解读选项').click();await p.getByRole('button',{name:'用我的 GPT 解读'}).click();
+    await p.getByText('测试结论与边界。',{exact:true}).waitFor();assert.equal(await p.locator('.part').count(),4);
+    console.log('PASS strict structured response and four sections');
+    await p.getByRole('button',{name:'查看当天阅读日志'}).click();await p.waitForSelector('.record');
+    await p.waitForSelector('.digest-card .markdown',{timeout:85000});
+    assert(fs.readFileSync(paths.log,'utf8').includes(daily));await snap('journal');
+    await p.getByRole('button',{name:'导出 Markdown'}).click();await p.waitForTimeout(350);
+    assert.equal(fs.readFileSync(paths.export,'utf8'),fs.readFileSync(paths.log,'utf8'));
+    const trace=await app.evaluate(()=>globalThis.plTest);assert(trace.every(t=>t.store===false));
+    assert.deepEqual(trace.map(t=>t.model),['gpt-6.3-astra','gpt-6.3-astra','gpt-4.1-mini']);assert.equal(trace[2].includesQuestion,true);
+    assert.deepEqual(trace.map(t=>t.effort),['xhigh','xhigh',undefined]);
+    const ok=await p.evaluate(()=>window.paperlight.backup({pass:'test-backup-password'}));assert(ok);const bytes=fs.readFileSync(paths.backup);assert(!bytes.includes(question)&&!bytes.includes(key));
+    await assert.rejects(p.evaluate(()=>window.paperlight.restore({pass:'bad-password'})));
+    assert.deepEqual(await p.evaluate(()=>window.paperlight.restore({pass:'test-backup-password'})),{records:0,files:0});
+    console.log('PASS real 60-second background schedule with mock responses, summary model, export and encrypted backups');
+    assert.deepEqual(errors,[]);
+    await p.locator('.journal-link').first().click();await p.waitForSelector('.turn');assert.equal(await p.locator('.item.current').getAttribute('data-paper'),first);
+    await p.evaluate(()=>window.paperlight.clearApi());
+  }catch(e){await snap('ai-failure');console.log((await p.locator('body').innerText()).slice(-650));throw e;}
+  finally{await app.close();}
+  s=await launch({profile,offline:true});
+  try {
+    const d=await s.p.evaluate(()=>window.paperlight.init());
+    assert.equal(d.settings.effort,'xhigh');assert.equal(d.settings.model,'gpt-6.3-astra');
+    assert.equal(d.security.hasKey,false);assert.equal(d.lib.digest[day].text,daily);assert.equal(Object.values(d.lib.qa)[0].answer,reply);
+    assert(!fs.readFileSync(path.join(profile,'Library','library.sqlite')).includes(key));
+    console.log('PASS restart preserved Q&A, analysis and daily summary, no cleartext key');
+  }finally{await s.app.close();fs.rmSync(profile,{recursive:true,force:true});}
+}
+run().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,0 +1,172 @@
+/* Reading mode keeps the assistant and notes the same width, so switching tabs
+   leaves the document alone. User actions sit outside the window drag region. */
+.workspace .side-panel {
+  --chat-pad:27px;
+  --chat-input-pad:22px;
+  --chat-accent:#352f70;
+  --chat-bubble:#ebe9fd;
+  --chat-tint:#fbfcfe;
+  --chat-text:#384156;
+  background:var(--chat-tint);
+  container:assistant / inline-size;
+}
+:root[data-theme=dark] .workspace .side-panel {
+  --chat-accent:var(--ink);
+  --chat-bubble:var(--soft);
+  --chat-tint:var(--panel);
+  --chat-text:var(--text);
+}
+.side-panel .side-top {
+  height:64px;
+  min-height:64px;
+  padding:0 calc(var(--controls,132px) + 18px) 0 24px;
+  gap:8px;
+}
+.side-panel .side-top nav {height:100%;gap:26px}
+.side-panel .side-top nav button {
+  font-size:14.5px;
+  padding:0;
+  gap:5px;
+}
+.side-panel .side-top nav .active {font-weight:650}
+.side-panel .side-top nav .active::after {
+  height:3px;
+  background:var(--accent);
+  border-radius:3px 3px 0 0;
+}
+.side-panel .side-top>.btn {flex:none;width:32px;height:32px}
+.side-panel .side-top>.btn svg {width:19px;height:19px}
+.side-panel .thread {padding:0 var(--chat-pad) 0;scrollbar-gutter:auto}
+.side-panel .chat-paper {
+  flex:none;
+  gap:8px;
+  padding:13px calc(var(--chat-pad) - 6px) 18px var(--chat-pad);
+  font:13px/1.5 var(--ui);
+  border:none;
+}
+.side-panel .chat-paper strong {font-weight:450;color:var(--secondary)}
+.side-panel .chat-paper .btn {width:32px;height:32px}
+.side-panel .chat-paper .btn svg {width:17px;height:17px}
+.side-panel .chat-start {padding-top:clamp(40px,12vh,145px)}
+.side-panel .chat-start .orbit {width:108px;height:90px}
+.side-panel .chat-start h3 {font-size:19px;letter-spacing:0}
+.side-panel .chat-start p {font-size:14px;max-width:270px}
+.side-panel .prompts {margin:26px auto 10px;width:min(100%,360px)}
+.side-panel .prompts button {font-size:14px;padding:0 15px;min-height:46px;box-shadow:none}
+.side-panel .chat-day {
+  margin:0 0 17px;
+  font:12px/1.5 var(--ui);
+  color:var(--secondary);
+}
+.side-panel .turn {gap:25px;font-size:15px;min-width:0;margin:0 0 27px}
+.side-panel .question {
+  padding:13px 17px;
+  max-width:93%;
+  border-radius:13px 13px 3px 13px;
+  font-weight:500;
+  background:var(--chat-bubble);
+  color:var(--chat-accent);
+}
+.side-panel .question p {line-height:1.7}
+.side-panel .ai-sign {gap:9px;margin-bottom:13px}
+.side-panel .ai-sign b {font-size:14px;font-weight:650;color:var(--title)}
+.side-panel .ai-sign img {display:block;border-radius:6px}
+.side-panel .ai-sign span {color:var(--secondary);font:12px/1.5 var(--ui);font-variant-numeric:tabular-nums}
+.side-panel .answer .markdown,.side-panel .note .markdown {
+  font-size:15.5px;
+  line-height:1.88;
+  color:var(--chat-text);
+  letter-spacing:.05px;
+}
+.side-panel .markdown :is(h1,h2,h3,h4) {font-weight:650;line-height:1.7;color:var(--title)}
+.side-panel .markdown blockquote {
+  padding:0 0 0 14px;
+  margin:17px 0;
+  border-left:2px solid var(--focus);
+  color:var(--secondary);
+  font-size:.94em;
+  line-height:1.85;
+}
+.side-panel .markdown>:first-child {margin-top:0}
+.side-panel .markdown :is(pre,table,.katex-display) {max-width:100%;overflow-x:auto}
+.side-panel .turn-tools {
+  gap:6px;
+  margin:14px 0 0 -5px;
+  font-size:12px;
+  color:var(--secondary);
+}
+.side-panel .turn-tools .btn {color:var(--secondary);height:28px;width:28px}
+.side-panel .turn-tools .btn svg {width:16px;height:16px}
+.side-panel .turn-tools .btn:hover {color:var(--accent-text)}
+.side-panel .turn-scope {max-width:42%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side-panel .turn-saved {display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+.side-panel .turn-saved:not(:first-child) {margin-left:4px}
+.side-panel .chat-bottom {padding:16px var(--chat-input-pad) 14px}
+.side-panel .composer,.side-panel .note-compose {
+  padding:15px 14px 12px;
+  border-radius:14px;
+  box-shadow:0 3px 13px #12183006;
+}
+.side-panel :is(.composer,.note-compose):focus-within {
+  border-color:var(--focus);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 8%,transparent);
+}
+.side-panel .composer textarea,.side-panel .note-compose textarea {
+  font-size:14.5px;
+  padding-inline:2px;
+  max-height:min(185px,25vh);
+}
+.side-panel .composer textarea {min-height:38px}
+.side-panel .composer-foot {gap:7px;margin-top:9px}
+.side-panel .context-line {min-height:0;margin:0 0 0 -5px}
+.side-panel .context-line .btn.square {padding:0;width:29px;height:29px}
+.side-panel .context-line .btn>svg:first-child {width:18px;height:18px}
+.side-panel .models>.btn {margin:0;padding:3px 4px;gap:6px;color:var(--secondary);font-size:13px;font-weight:450}
+.side-panel .models .model-name {max-width:165px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-panel .composer-foot .popup {
+  max-height:min(430px,calc(100vh - 144px));
+  overflow-y:auto;
+  width:min(270px,calc(100cqw - 80px));
+}
+.side-panel .send {width:31px;height:31px;flex:none;background:#5c4ed9}
+.side-panel .send:hover {background:#4c3ecd}
+.side-panel .send:disabled {opacity:.55}
+.side-panel .chat-hint {padding-top:11px;min-height:32px;color:var(--secondary);font-size:12px;flex-wrap:wrap}
+.side-panel .chat-hint .chat-route {color:var(--secondary);font-weight:500}
+.side-panel .chat-hint button:hover {color:var(--accent-text)}
+.side-panel .notes {padding:24px var(--chat-input-pad)}
+.side-panel .notes>h4 {font-size:14px;color:var(--ink);font-weight:600}
+.side-panel .note {padding-block:19px}
+.side-panel .note-meta {color:var(--secondary);font-size:12px}
+.side-panel .note blockquote {font-size:14px;line-height:1.8}
+.side-panel .note-compose>.actions {font-size:13px}
+.side-panel .note-compose>.actions .primary {font-size:13px;min-height:32px;padding-inline:13px}
+@container assistant (max-width:405px) {
+  .side-panel .side-top {padding-left:19px;padding-right:calc(var(--controls,132px) + 9px)}
+  .side-panel .side-top nav {gap:18px}
+  .side-panel .side-top nav button {font-size:14px}
+  .side-panel .thread,.side-panel .chat-paper {--chat-pad:20px}
+  .side-panel .chat-bottom,.side-panel .notes {--chat-input-pad:17px}
+  .side-panel .answer .markdown,.side-panel .note .markdown {font-size:15px}
+  .side-panel .models .model-name {max-width:140px}
+}
+@media (max-width:860px) {
+  .side-panel .side-top {height:53px;min-height:53px;padding-inline:19px 13px}
+  .side-panel .side-top nav {gap:22px}
+  .side-panel .chat-paper {padding-block:9px 13px}
+  .side-panel .chat-bottom {padding-block:8px 10px}
+}
+@media (max-height:740px) {
+  .side-panel .chat-start {padding-top:27px}
+  .side-panel .chat-start .orbit {height:72px}
+  .side-panel .prompts {margin-block:17px 10px}
+  .side-panel .prompts button {min-height:40px}
+  .side-panel .composer textarea {min-height:30px}
+  .side-panel .chat-bottom {padding-block:8px 9px}
+}
+@media (max-height:600px) {
+  .side-panel .chat-start {padding-top:12px}
+  .side-panel .chat-start .orbit {display:none}
+  .side-panel .prompts button {min-height:36px}
+  .side-panel .chat-hint {min-height:22px;padding-top:5px}
+}
