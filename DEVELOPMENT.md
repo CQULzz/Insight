@@ -26,6 +26,24 @@ PL_PORTABLE=1 npm run package -- both
 
 支持的目标是 `ubuntu`、`windows`、`both`。产物默认到 `release/`，可用 `PL_OUT` 改写。构建缓存默认位于 `~/.cache/insight-build-v1`，可用 `PL_TOOLS` 指定一个仅用于构建见微的目录。脚本会重建其中的 `stage` 子目录。它从 Electron 官方 GitHub Release 取得 x64 运行时 ZIP，与 npm 包中的 SHA-256 清单核对，再生成 ASAR、图标、第三方说明和安装器。Windows 启用嵌入的 [ASAR 完整性检查](https://www.electronjs.org/docs/latest/tutorial/asar-integrity)。两端关闭 RunAsNode、NODE_OPTIONS 和命令行主进程调试。发布者代码签名需另行安排。
 
+## 同步源码与发布安装包
+
+[项目仓库](https://github.com/CQULzz/Insight) 的正式分支为 `main`。完成更新并测试后，检查待提交差异，只提交相关源码和文档。推送后以 `git ls-remote origin refs/heads/main` 核对 GitHub 和本机的提交号。发布安装包不需要修改用户的资料库或部署云服务。
+
+维护电脑的本地 Git 钩子只对经过检查的 `main` 提交执行普通推送，不会自动暂存文件。其他电脑克隆仓库后需自行推送。可在当前仓库使用 `git config --local insight.autopush false` 关闭钩子自动推送。钩子报告失败时本地提交仍保留，检查并解决原因后再同步。
+
+正式发版时，先更新版本和文档，构建并测试两端安装包。确认远端包含要发布的提交后，创建同版本的 Git 标签，推送标签并准备公开的更新说明。下面的命令在项目根目录运行，需要 GitHub CLI 有目标仓库的写入权限。
+
+```bash
+VERSION=$(node -p "require('./package.json').version")
+git tag -a "v$VERSION" -m "见微 Insight $VERSION"
+git push origin "refs/tags/v$VERSION"
+node scripts/github-release.mjs --dir release
+node scripts/github-release.mjs --dir release --notes release/notes.md --publish
+```
+
+默认只在本地计算安装包校验值。指定 `--publish` 才会核对远程标签、建立草稿并逐个上传 Windows 安装包、免安装 ZIP、Ubuntu DEB 和 SHA256SUMS.txt。脚本会比对 GitHub 返回的附件状态、大小和 SHA-256，通过后公开发行版。上传中断后可重跑最后一条命令，已核对的附件会被跳过。若同名文件与本地不同，脚本会停止，不会自动覆盖。请勿重复创建已有标签。
+
 ## 测试
 
 `npm test` 覆盖机器人公告筛选、Crossref 期刊和会议记录、DOI 去重、PDF 关联、预览与入库、SQLite、AI 协议、备份和本地 workerd / Miniflare。它使用临时目录，GitHub 和模型服务返回值均为模拟，不需要真实密钥或云端写权限。`tests/cloud.test.cjs` 包含多写入者切换、跨库去重、配额、丢回执、重启、分片、两库已满后接入第三个模拟库以及可选 R2。仅在本地调整容量计数，不要在有真实用户数据的库里模拟满库或清空游标。
